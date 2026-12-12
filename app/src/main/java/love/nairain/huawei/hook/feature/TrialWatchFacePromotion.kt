@@ -1,6 +1,7 @@
 package love.nairain.huawei.hook.feature
 
 import android.content.Context
+import android.content.Intent
 import android.content.res.Resources
 import android.os.Handler
 import android.os.Looper
@@ -29,15 +30,36 @@ internal object TrialWatchFacePromotion {
             }
             val complete = trial.getDeclaredMethod("e", String::class.java, String::class.java)
             val report = trial.getDeclaredMethod("b", Integer.TYPE, Any::class.java).apply { isAccessible = true }
+            val service = Class.forName(base + "mvp.ui.service.TryOutWatchFaceService", false, loader)
+            val serviceStart = service.getDeclaredMethod("onStartCommand", Intent::class.java, Integer.TYPE, Integer.TYPE)
+            require(serviceStart.returnType == Integer.TYPE)
             require(listOf(start, complete, report).all { it.returnType == Void.TYPE && !Modifier.isStatic(it.modifiers) })
             require(listOf(id, version).all { it.returnType == String::class.java })
             val main = Handler(Looper.getMainLooper())
             val pending = ConcurrentHashMap<String, TrialPromotionSession>()
+            val completions = ConcurrentHashMap<String, () -> Unit>()
             fun notice(message: String) {
                 main.post { Toast.makeText(app, message, Toast.LENGTH_LONG).show() }
             }
             val hooks = TransactionalHooks(framework, logger)
             hooks.install("watchface.trial.promotion") {
+                hooks.hook(serviceStart).setId("watchface.trial.promotion:service-ready")
+                    .setExceptionMode(XposedInterface.ExceptionMode.PROTECTIVE).intercept { chain ->
+                        // onStartCommand must finish startForeground before completion can stop the service.
+                        val original = chain.proceed()
+                        runCatching {
+                            val intent = chain.args[0] as? Intent
+                            @Suppress("DEPRECATION")
+                            val value = intent?.getParcelableExtra<android.os.Parcelable>("key_try_out_bean")
+                            if (value != null && bean.isInstance(value)) {
+                                val taskId = "${id.invoke(value)}_${version.invoke(value)}"
+                                main.post {
+                                    completions.remove(taskId)?.invoke()
+                                }
+                            }
+                        }.onFailure { logger.warn("Trial service readiness check failed: ${it.javaClass.simpleName}") }
+                        original
+                    }
                 hooks.hook(report).setId("watchface.trial.promotion:reply")
                     .setExceptionMode(XposedInterface.ExceptionMode.PROTECTIVE).intercept { chain ->
                         // Always execute the original callback, including signature-cache and UI updates.
@@ -78,20 +100,28 @@ internal object TrialWatchFacePromotion {
                                         main.postDelayed({
                                             if (session.fail()) {
                                                 pending.remove(taskId, session)
+                                                completions.remove(taskId)
                                                 logger.warn("Host trial completion reply timed out")
                                                 notice(resources.getString(R.string.wf_trial_promotion_failed, -1))
                                             }
                                         }, 45_000)
-                                        try {
-                                            // The host clears waiting records, clears active state, stops its service,
-                                            // notifies the page, and sends the device command with its own callback.
-                                            complete.invoke(receiver, faceId, faceVersion)
-                                            logger.info("Host trial completion entry invoked after trial installation")
-                                        } catch (error: Exception) {
-                                            if (session.fail()) {
+                                        completions[taskId] = completion@{
+                                            if (pending[taskId] !== session || current.get(receiver) != taskId) {
                                                 pending.remove(taskId, session)
-                                                logger.warn("Host trial completion invocation failed: ${error.javaClass.simpleName}")
-                                                notice(resources.getString(R.string.wf_trial_promotion_cleanup_failed))
+                                                session.fail()
+                                                return@completion
+                                            }
+                                            try {
+                                                // The host clears waiting records and active state, stops its service,
+                                                // notifies the page, and sends the command with its original callback.
+                                                complete.invoke(receiver, faceId, faceVersion)
+                                                logger.info("Host trial completion entry invoked after trial service became ready")
+                                            } catch (error: Exception) {
+                                                if (session.fail()) {
+                                                    pending.remove(taskId, session)
+                                                    logger.warn("Host trial completion invocation failed: ${error.javaClass.simpleName}")
+                                                    notice(resources.getString(R.string.wf_trial_promotion_cleanup_failed))
+                                                }
                                             }
                                         }
                                     }
@@ -100,7 +130,7 @@ internal object TrialWatchFacePromotion {
                         }.onFailure { logger.warn("Trial completion skipped: ${it.javaClass.simpleName}") }
                         original
                     }
-                2
+                3
             }
         } catch (error: Throwable) {
             logger.warn("Trial completion unavailable: ${error.javaClass.simpleName}")
