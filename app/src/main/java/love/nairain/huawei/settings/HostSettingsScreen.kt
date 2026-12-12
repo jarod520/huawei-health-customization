@@ -148,7 +148,15 @@ private fun SettingsPageContent(model: HostSettingsUiState, strings: Resources, 
             "home" -> HostSettingsHome(model, strings, action)
             "experimental" -> {
                 SettingsNotice(strings.getString(R.string.host_watchface_location), strings)
-                SettingsCard { LayoutSwitch(SettingsKeys.LOCAL_WATCH_FACE, strings.getString(R.string.watchface_import_title), model, action) }
+                SettingsCard {
+                    LayoutSwitch(SettingsKeys.LOCAL_WATCH_FACE, strings.getString(R.string.watchface_import_title), model, action)
+                    LayoutSwitch(SettingsKeys.WATCH_FACE_TRIAL_PROMOTION, strings.getString(R.string.host_watchface_trial_switch), model, action)
+                    LayoutSwitch(SettingsKeys.WATCH_FACE_EXPORT, strings.getString(R.string.wf_export_original), model, action)
+                }
+                SettingsCard {
+                    LayoutSwitch(SettingsKeys.KAKA_REDEMPTION, strings.getString(R.string.host_kaka_redemption_switch), model, action)
+                }
+                SettingsNotice(strings.getString(R.string.host_kaka_redemption_help), strings)
                 SettingsCard { ArrowPreference(title = strings.getString(R.string.service_block_title), onClick = { action(HostSettingsAction.Navigate("services")) }) }
             }
             "services" -> HostSettingsServices(model, strings, action)

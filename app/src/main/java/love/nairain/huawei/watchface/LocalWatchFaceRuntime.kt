@@ -31,6 +31,7 @@ internal class LocalWatchFaceRuntime(
     private val restartStateChanged: () -> Unit,
     private val exporter: OriginalWatchFaceExport? = null,
     private val legacyLocalImport: Boolean = false,
+    private val importEnabled: Boolean = true,
 ) {
     private val main = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor { task -> Thread(task, "LocalWatchFaceIO").apply { isDaemon = true } }
@@ -93,9 +94,11 @@ internal class LocalWatchFaceRuntime(
         exporter?.onStateChanged = { updateButtons(); restartStateChanged() }
         worker.execute {
             try {
-                check(root.isDirectory || root.mkdirs())
-                root.listFiles().orEmpty().filter { it.name.startsWith("job-") }.forEach { HwtArchive.clean(root, it) }
-                ownedIds.addAll(ids.legacyIds())
+                if (importEnabled) {
+                    check(root.isDirectory || root.mkdirs())
+                    root.listFiles().orEmpty().filter { it.name.startsWith("job-") }.forEach { HwtArchive.clean(root, it) }
+                    ownedIds.addAll(ids.legacyIds())
+                }
                 val script = resources.assets.open("local-watchface-footer.js").bufferedReader().use { it.readText() }
                 post { if (!closed) { footerScript = script; ready = true; updateButtons() } }
             } catch (error: Exception) {
@@ -137,7 +140,7 @@ internal class LocalWatchFaceRuntime(
         val page = pages.values.firstOrNull { it.web.get() === web } ?: return true
         if (LocalFacePagePolicy.acceptsPage(web.url) && web.hasWindowFocus()) {
             when {
-                LocalFacePagePolicy.acceptsAction(url, page.token) -> choose(page)
+                importEnabled && LocalFacePagePolicy.acceptsAction(url, page.token) -> choose(page)
                 LocalFacePagePolicy.acceptsExport(url, page.token) && ready && !closed && !quarantined &&
                     job == null && pending.get() == null -> {
                     page.activity.get()?.let { exporter?.choose(it) }
@@ -831,6 +834,7 @@ internal class LocalWatchFaceRuntime(
         val web = page.web.get() ?: return
         if (footerScript.isBlank() || !LocalFacePagePolicy.acceptsPage(web.url)) return
         val data = JSONObject().put("token", page.token).put("title", text(R.string.wf_import))
+            .put("importAvailable", importEnabled)
             .put("message", page.message).put("enabled", !closed && ready && !quarantined && job == null && pending.get() == null && exporter?.isChoosing() != true)
             .put("exportAvailable", exporter != null).put("exportTitle", text(R.string.wf_export_original))
         web.evaluateJavascript("$footerScript($data)", null)

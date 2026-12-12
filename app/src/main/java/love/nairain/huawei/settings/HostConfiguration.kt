@@ -38,11 +38,17 @@ internal data class HostConfiguration(
             require(raw.length <= MAX_CHARS)
             val json = JSONObject(raw)
             val schema = json.getInt(SettingsKeys.SCHEMA_VERSION)
-            require(schema == 3 || schema == SettingsKeys.CURRENT_SCHEMA_VERSION)
+            require(schema in 3..SettingsKeys.CURRENT_SCHEMA_VERSION)
             val layout = json.getJSONObject("layout")
             val keys = layout.keys().asSequence().toSet()
-            if (schema == 3) require(SettingsKeys.ENABLED in keys && SettingsCatalog.defaults.keys.containsAll(keys))
-            else require(keys == SettingsCatalog.defaults.keys)
+            val legacyKeys = SettingsCatalog.defaults.keys - setOf(
+                SettingsKeys.WATCH_FACE_EXPORT, SettingsKeys.WATCH_FACE_TRIAL_PROMOTION, SettingsKeys.KAKA_REDEMPTION,
+            )
+            require(when (schema) {
+                3 -> SettingsKeys.ENABLED in keys && legacyKeys.containsAll(keys)
+                4 -> keys == legacyKeys
+                else -> keys == SettingsCatalog.defaults.keys
+            })
             val values = SettingsCatalog.defaults.mapValues { (key, default) ->
                 if (key !in keys) default else {
                     require(layout.get(key) is Boolean); layout.getBoolean(key)

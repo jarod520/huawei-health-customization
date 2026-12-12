@@ -59,13 +59,15 @@
             const settings = menu ? menu.querySelectorAll(':scope > .tm-menu-row.personalize') : [];
             const device = devices.length === 1 ? devices[0] : null;
             const setting = settings.length === 1 ? settings[0] : null;
-            const next = device && device.nextElementSibling;
-            const adjacent = next === setting || (button && next === button &&
-                (button.nextElementSibling === setting || (exportButton && button.nextElementSibling === exportButton && exportButton.nextElementSibling === setting)));
+            let next = device && device.nextElementSibling;
+            if (button && next === button) next = button.nextElementSibling;
+            if (exportButton && next === exportButton) next = exportButton.nextElementSibling;
+            const adjacent = next === setting;
             if (location.hash.split('?')[0] !== '#/index' || navs.length !== 1 ||
                 navs[0].closest('.home-tabs') !== space?.closest('.home-tabs') ||
                 ![navs[0], space, menu, device, setting].every(visible) || !adjacent) { remove(); return; }
-            if (!button || !button.isConnected) {
+            const importAvailable = current.importAvailable !== false;
+            if (!button) {
                 button = document.createElement('button');
                 button.id = id;
                 button.type = 'button';
@@ -75,7 +77,7 @@
                 button.addEventListener('click', function (event) {
                     if (!event.isTrusted) return;
                     render();
-                    if (event.currentTarget !== button || !current.enabled || !button.isConnected) return;
+                    if (event.currentTarget !== button || !current.enabled || current.importAvailable === false || !button.isConnected) return;
                     location.href = 'huawei-local-watchface://choose?token=' + encodeURIComponent(current.token);
                 });
                 // 保持宿主行结构，但独立创建内容和监听器，不复制原菜单的业务动作。
@@ -110,9 +112,11 @@
                     location.href = 'huawei-local-watchface://export?token=' + encodeURIComponent(current.token);
                 });
             }
-            const following = exportButton && exportButton.isConnected ? exportButton : setting;
-            if (device.nextElementSibling !== button || button.nextElementSibling !== following) following.before(button);
-            if (exportButton && button.nextElementSibling !== exportButton) button.after(exportButton);
+            if (exportButton && exportButton.nextElementSibling !== setting) setting.before(exportButton);
+            const following = exportButton || setting;
+            if (importAvailable) {
+                if (button.nextElementSibling !== following) following.before(button);
+            } else button.remove();
             button.style.color = getComputedStyle(setting.querySelector('.label') || setting).color;
             const mirrored = space.closest('.tm-lang-mirror') || getComputedStyle(space).direction === 'rtl';
             arrow.style.transform = mirrored ? 'scaleX(-1)' : '';

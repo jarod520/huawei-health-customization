@@ -1,10 +1,13 @@
 package love.nairain.huawei.config
 
-/** 宿主本地 schema v4 配置键。 */
+/** 宿主本地配置键。 */
 object SettingsKeys {
     const val LOCAL_WATCH_FACE = "watchface.local_import.enabled"
+    const val WATCH_FACE_EXPORT = "watchface.export.enabled"
+    const val WATCH_FACE_TRIAL_PROMOTION = "watchface.trial_promotion.enabled"
+    const val KAKA_REDEMPTION = "kaka.scheduled_redemption.enabled"
     const val SCHEMA_VERSION = "schema_version"
-    const val CURRENT_SCHEMA_VERSION = 4
+    const val CURRENT_SCHEMA_VERSION = 5
 
     // 新宿主本地存储沿用有效业务键，不导入旧配置。
     const val ENABLED = "enabled"

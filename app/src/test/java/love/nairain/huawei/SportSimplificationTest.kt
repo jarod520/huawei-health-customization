@@ -82,17 +82,27 @@ class SportSimplificationTest {
         assertFalse(rules(137).canHideTab(apk, 258, listOf(258, 137)))
         assertFalse(rules().canHideTab(apk, 2, listOf(258)))
     }
-    @Test fun schema3LoadsExistingChoicesAndWritesSchema4WithoutImportingOldPreferences() {
+    private fun schema3(configuration: HostConfiguration = HostConfiguration()): JSONObject =
+        JSONObject(configuration.encode()).put(SettingsKeys.SCHEMA_VERSION, 3).apply {
+            remove("sport")
+            getJSONObject("layout").apply {
+                remove(SettingsKeys.WATCH_FACE_EXPORT)
+                remove(SettingsKeys.WATCH_FACE_TRIAL_PROMOTION)
+                remove(SettingsKeys.KAKA_REDEMPTION)
+            }
+        }
+
+    @Test fun schema3LoadsExistingChoicesAndWritesCurrentSchemaWithoutImportingOldPreferences() {
         val original = HostConfiguration(layout = SettingsCatalog.defaults + (SettingsKeys.SPORT_BANNER to true))
-        val old = JSONObject(original.encode()).put(SettingsKeys.SCHEMA_VERSION, 3).also { it.remove("sport") }
+        val old = schema3(original)
         val migrated = HostConfiguration.decode(old.toString())
         assertTrue(migrated.layout.getValue(SettingsKeys.SPORT_BANNER))
         assertEquals(SportSimplificationConfig(), migrated.sport)
-        assertEquals(4, JSONObject(migrated.encode()).getInt(SettingsKeys.SCHEMA_VERSION))
+        assertEquals(SettingsKeys.CURRENT_SCHEMA_VERSION, JSONObject(migrated.encode()).getInt(SettingsKeys.SCHEMA_VERSION))
         assertEquals(migrated, HostConfiguration.decode(migrated.encode()))
     }
     @Test fun sportWriteFailureRestoresExactSchema3FileAndConfirmedChoices() {
-        var raw = JSONObject(HostConfiguration().encode()).put(SettingsKeys.SCHEMA_VERSION, 3).also { it.remove("sport") }.toString()
+        var raw = schema3().toString()
         val previousRaw = raw
         var fail = false
         val store = HostConfigStore(object : HostConfigStorage {
@@ -106,7 +116,7 @@ class SportSimplificationTest {
         assertEquals(previous, store.confirmed)
     }
     @Test fun schema3MissingNewKeysUsesSafeDefaultsWithoutReadingRetiredKeys() {
-        val old = JSONObject(HostConfiguration().encode()).put(SettingsKeys.SCHEMA_VERSION, 3)
+        val old = schema3()
         old.getJSONObject("layout").remove(SettingsKeys.SPORT_BANNER)
         val loaded = HostConfiguration.decode(old.toString())
         assertFalse(loaded.layout.getValue(SettingsKeys.SPORT_BANNER))

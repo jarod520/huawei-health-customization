@@ -74,10 +74,6 @@ internal object HookCoordinator {
             logger.warn("Huawei Health package metadata unavailable; hooks skipped")
             return
         }
-        if (versionName == "17.0.11.300" && versionCode == 1700011300L) {
-            runCatching { love.nairain.huawei.kaka.KakaRedemption().register(application, framework) }
-                .onFailure { logger.warn("Kaka redemption unavailable", it) }
-        }
         val client = love.nairain.huawei.settings.HostSettingsController(application, logger::warn, logger::info)
         val restarter = love.nairain.huawei.settings.HostRestarter.create(application, { client.canRestart }) { logger.warn(it) }
         val dex = love.nairain.huawei.scan.HostDexSession(listOf(application.applicationInfo.sourceDir) +
@@ -98,12 +94,21 @@ internal object HookCoordinator {
                     logger,
                 )
                 val config = startup.layout
+                if (config[SettingsKeys.KAKA_REDEMPTION] == true &&
+                    versionName == "17.0.11.300" && versionCode == 1700011300L) {
+                    runCatching { love.nairain.huawei.kaka.KakaRedemption().register(application, framework) }
+                        .onFailure { logger.warn("Kaka redemption unavailable", it) }
+                }
                 love.nairain.huawei.hook.feature.LocalWatchFaceFeature.install(
                     framework, classLoader, application, versionName, versionCode,
-                    config[SettingsKeys.LOCAL_WATCH_FACE] == true,
-                    serviceConfig.effectiveComponents(declaredServices).any {
+                    enableImport = config[SettingsKeys.LOCAL_WATCH_FACE] == true,
+                    enableExport = config[SettingsKeys.WATCH_FACE_EXPORT] == true,
+                    enableTrial = config[SettingsKeys.WATCH_FACE_TRIAL_PROMOTION] == true,
+                    serviceConflict = serviceConfig.effectiveComponents(declaredServices).any {
                         it in love.nairain.huawei.config.ServicePreset.DEVICE_CORE.components
-                    }, logger, restarter,
+                    },
+                    logger = logger,
+                    restarter = restarter,
                 )
                 ScanRuntime.start(application, packageInfo, classLoader, startup.scanRequest, serviceStatus, logger, dex) { resolution, identity ->
                     val points = HuaweiHealthHookPoints.ANCHORS.copy(

@@ -49,6 +49,24 @@ class HostConfigurationTest {
         assertEquals(ServiceBlockConfig(), startup.services)
     }
 
+    @Test fun schema4PreservesExistingChoicesAndDefaultsNewExperimentalSwitchesOff() {
+        val existing = HostConfiguration(layout = SettingsCatalog.defaults + (SettingsKeys.LOCAL_WATCH_FACE to true) +
+            (SettingsKeys.MINE_BADGES to true))
+        val additions = listOf(SettingsKeys.WATCH_FACE_EXPORT, SettingsKeys.WATCH_FACE_TRIAL_PROMOTION,
+            SettingsKeys.KAKA_REDEMPTION)
+        val legacy = JSONObject(existing.encode()).put(SettingsKeys.SCHEMA_VERSION, 4)
+        val legacyLayout = legacy.getJSONObject("layout")
+        additions.forEach { legacyLayout.remove(it) }
+        val store = HostConfigStore(Memory(legacy.toString()))
+        val loaded = store.load()
+        assertEquals(existing, loaded)
+        assertTrue(additions.none { loaded.layout.getValue(it) })
+
+        val changed = loaded.copy(layout = loaded.layout + (SettingsKeys.WATCH_FACE_EXPORT to true))
+        assertEquals(HostSaveResult.SAVED, store.save(changed))
+        assertEquals(changed, store.load())
+    }
+
     @Test fun failedWriteRestoresExactPreviousFileAndKeepsConfirmedValues() {
         val disk = Memory()
         val store = HostConfigStore(disk)

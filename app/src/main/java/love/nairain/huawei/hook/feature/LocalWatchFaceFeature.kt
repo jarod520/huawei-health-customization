@@ -15,14 +15,20 @@ import love.nairain.huawei.settings.HostRestarter
 /** 仅主进程 attach 后调用，默认关闭；精确版本及全部契约通过后才安装入口。 */
 internal object LocalWatchFaceFeature {
     fun install(framework: XposedInterface, loader: ClassLoader, app: Context,
-        version: String?, code: Long, enabled: Boolean, serviceConflict: Boolean, logger: ModuleLogger, restarter: HostRestarter) {
-        if (!LocalWatchFaceTargets.accepts(version, code, enabled)) return
+        version: String?, code: Long, enableImport: Boolean, enableExport: Boolean, enableTrial: Boolean,
+        serviceConflict: Boolean, logger: ModuleLogger, restarter: HostRestarter) {
+        val importEnabled = LocalWatchFaceTargets.accepts(version, code, enableImport)
+        val current = version == "17.0.11.300" && code == 1700011300L
+        val exportEnabled = current && enableExport
+        val trialEnabled = current && enableTrial
+        if (!importEnabled && !exportEnabled && !trialEnabled) return
         // 资源加载可能读取 APK；不在 Application.attach 的主线程执行。
         Thread({
             try {
                 val resources = ModuleResources.load(app.packageManager, framework.moduleApplicationInfo)
                 android.os.Handler(android.os.Looper.getMainLooper()).post {
-                    installReady(framework, loader, app, version, code, serviceConflict, logger, resources, restarter)
+                    installReady(framework, loader, app, version, code, importEnabled, exportEnabled, trialEnabled,
+                        serviceConflict, logger, resources, restarter)
                 }
             } catch (error: Throwable) {
                 logger.warn("Local watch face resources unavailable: ${error.javaClass.simpleName}")
@@ -31,17 +37,19 @@ internal object LocalWatchFaceFeature {
     }
 
     private fun installReady(framework: XposedInterface, loader: ClassLoader, app: Context,
-        version: String?, code: Long, serviceConflict: Boolean, logger: ModuleLogger,
+        version: String?, code: Long, importEnabled: Boolean, exportEnabled: Boolean, trialEnabled: Boolean,
+        serviceConflict: Boolean, logger: ModuleLogger,
         resources: android.content.res.Resources, restarter: HostRestarter) {
         try {
-            val targets = LocalWatchFaceTargets(loader, version, code)
-            if (version == "17.0.11.300" && code == 1700011300L) {
+            if (trialEnabled) {
                 TrialWatchFacePromotion.install(framework, loader, app, resources, logger)
             }
-            val exporter = if (version == "17.0.11.300" && code == 1700011300L)
-                OriginalWatchFaceExport.install(framework, loader, app, logger, resources) else null
+            if (!importEnabled && !exportEnabled) return
+            val targets = LocalWatchFaceTargets(loader, version, code)
+            val exporter = if (exportEnabled) OriginalWatchFaceExport.install(framework, loader, app, logger, resources) else null
+            if (!importEnabled && exporter == null) return
             val runtime = LocalWatchFaceRuntime(app, targets, logger, serviceConflict, resources, restarter::watchFaceStateChanged, exporter,
-                legacyLocalImport = version == "17.0.11.300" && code == 1700011300L)
+                legacyLocalImport = version == "17.0.11.300" && code == 1700011300L, importEnabled = importEnabled)
             restarter.setWatchFaceBusyCheck(runtime::isRestartBlocked)
             val hooks = TransactionalHooks(framework, logger)
             hooks.install("watchface.local") {
@@ -82,6 +90,8 @@ internal object LocalWatchFaceFeature {
                         chain.args[0] as Int, chain.args[1] as Int, chain.args[2] as? Intent) }
                     if (consumed) null else chain.proceed()
                 }
+                scope.afterActivation { runtime.initialize(scope::close) }
+                if (!importEnabled) return@install installed
                 hook("listed") { chain ->
                     runtime.guarded { runtime.listed() }
                     chain.proceed()
@@ -147,7 +157,6 @@ internal object LocalWatchFaceFeature {
                     runtime.guarded { runtime.fillNames(chain.args[0]) }
                     chain.proceed()
                 }
-                scope.afterActivation { runtime.initialize(scope::close) }
                 installed
             }
             logger.info("Local watch face hooks installed; device validation pending")

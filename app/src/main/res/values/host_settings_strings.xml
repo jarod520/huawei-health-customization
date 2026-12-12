@@ -7,6 +7,9 @@
     <string name="host_restart_watchface_busy">表盘任务尚未结束，请等待安装或取消确认完成后重启。</string>
     <string name="host_settings_apply_filter">应用筛选</string>
     <string name="host_watchface_location">启用后，请到表盘商店“我的”页，在“设备”和“设置”之间选择“导入本地表盘”。</string>
+    <string name="host_watchface_trial_switch">试用转正式安装</string>
+    <string name="host_kaka_redemption_switch">卡卡定时抢兑换</string>
+    <string name="host_kaka_redemption_help">开启并重启运动健康后，进入“我的卡卡”，长按顶部标题，在模块弹窗中选择一个正在倒计时的商品。保持页面在前台，模块跟随商城倒计时，开抢后尝试一次。余额不足会跳过，再次长按可取消。当前适配 17.0.11.300。</string>
     <string name="host_scan_matched">已匹配 %1$d/%2$d 项</string>
     <string name="host_scan_version">宿主版本：%1$s</string>
     <string name="host_scan_time">报告时间：%1$s</string>

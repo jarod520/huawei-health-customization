@@ -27,6 +27,9 @@ object SettingsCatalog {
     val general = listOf(
         SettingDefinition(SettingsKeys.ENABLED, R.string.settings_enabled),
         SettingDefinition(SettingsKeys.LOCAL_WATCH_FACE, R.string.watchface_import_title),
+        SettingDefinition(SettingsKeys.WATCH_FACE_TRIAL_PROMOTION, R.string.host_watchface_trial_switch),
+        SettingDefinition(SettingsKeys.WATCH_FACE_EXPORT, R.string.wf_export_original),
+        SettingDefinition(SettingsKeys.KAKA_REDEMPTION, R.string.host_kaka_redemption_switch),
     )
 
     val healthGroups = listOf(

@@ -29,7 +29,7 @@ internal class KakaRedemption : Application.ActivityLifecycleCallbacks {
         const val POLL_WINDOW_MS = 5_000L
     }
 
-    private val officialDomains = setOf("huawei.com", "hicloud.com", "vmall.com", "dbankcloud.cn")
+    private val officialDomains = setOf("huawei.com", "hicloud.com", "vmall.com", "dbankcloud.cn", "dbankcdn.cn")
     private val main = Handler(Looper.getMainLooper())
     private var current: Attempt? = null
     private var boundTitle = WeakReference<View>(null)
