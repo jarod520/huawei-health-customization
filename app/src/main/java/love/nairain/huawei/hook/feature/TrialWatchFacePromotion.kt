@@ -38,10 +38,8 @@ internal object TrialWatchFacePromotion {
             require(listOf(id, version).all { it.returnType == String::class.java })
             val main = Handler(Looper.getMainLooper())
             val pending = ConcurrentHashMap<String, TrialPromotionSession>()
-            fun notice(success: Boolean, code: Int) {
+            fun notice(message: String) {
                 main.post {
-                    val message = if (success) resources.getString(R.string.wf_trial_promoted)
-                        else resources.getString(R.string.wf_trial_promotion_failed, code)
                     Toast.makeText(app, message, Toast.LENGTH_LONG).show()
                 }
             }
@@ -65,7 +63,7 @@ internal object TrialWatchFacePromotion {
                                             if (session.fail()) {
                                                 pending.remove(taskId, session)
                                                 logger.warn("Watch face trial promotion failed: code=$code")
-                                                notice(false, code)
+                                                notice(resources.getString(R.string.wf_trial_promotion_failed, code))
                                             }
                                         }
                                         val listener = Proxy.newProxyInstance(loader, arrayOf(callback)) { proxy, method, args ->
@@ -80,22 +78,33 @@ internal object TrialWatchFacePromotion {
                                                         TrialPromotionSession.Result.SUCCESS -> {
                                                             pending.remove(taskId, session)
                                                             main.post {
+                                                                var stage = "check active trial"
                                                                 runCatching {
-                                                                    if (current.get(receiver) == taskId) {
-                                                                        clear.invoke(receiver)
-                                                                        stop.invoke(receiver)
-                                                                        notifyOver.invoke(receiver, "1", faceId, "1")
+                                                                    if (current.get(receiver) != taskId) {
+                                                                        logger.warn("Trial promotion reply matched, but the active trial had changed")
+                                                                        notice(resources.getString(R.string.wf_trial_promotion_stale))
+                                                                        return@post
                                                                     }
+                                                                    stage = "clear trial state"
+                                                                    clear.invoke(receiver)
+                                                                    stage = "stop trial timer"
+                                                                    stop.invoke(receiver)
+                                                                    stage = "notify trial completion"
+                                                                    notifyOver.invoke(receiver, "1", faceId, "1")
+                                                                    stage = "report device reply"
                                                                     report.invoke(receiver, code, args?.getOrNull(1))
-                                                                    logger.info("Watch face trial promotion confirmed by device")
-                                                                    notice(true, code)
-                                                                }.onFailure { logger.warn("Trial promotion UI update failed: ${it.javaClass.simpleName}") }
+                                                                    logger.info("Trial promotion reply matched and local trial cleanup completed; retention unverified")
+                                                                    notice(resources.getString(R.string.wf_trial_reply_received))
+                                                                }.onFailure {
+                                                                    logger.warn("Trial promotion failed during $stage: ${it.javaClass.simpleName}")
+                                                                    notice(resources.getString(R.string.wf_trial_promotion_cleanup_failed))
+                                                                }
                                                             }
                                                         }
                                                         TrialPromotionSession.Result.FAILURE -> {
                                                             pending.remove(taskId, session)
                                                             logger.warn("Watch face trial promotion rejected: code=$code")
-                                                            notice(false, code)
+                                                            notice(resources.getString(R.string.wf_trial_promotion_failed, code))
                                                         }
                                                         else -> Unit
                                                     }
