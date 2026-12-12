@@ -32,6 +32,15 @@ internal object TrialWatchFacePromotion {
             val report = trial.getDeclaredMethod("b", Integer.TYPE, Any::class.java).apply { isAccessible = true }
             val service = Class.forName(base + "mvp.ui.service.TryOutWatchFaceService", false, loader)
             val serviceStart = service.getDeclaredMethod("onStartCommand", Intent::class.java, Integer.TYPE, Integer.TYPE)
+            val bluetooth = Class.forName(base + "api.HwWatchFaceBtManager", false, loader)
+            val info = Class.forName(base + "mvp.model.datatype.WatchResourcesInfo", false, loader)
+            val callback = Class.forName(base + "utils.callback.IBaseResponseCallback", false, loader)
+            val infoId = info.getDeclaredMethod("getWatchInfoId")
+            val infoVersion = info.getDeclaredMethod("getWatchInfoVersion")
+            val operate = bluetooth.getDeclaredMethod("operateDevice", info, Integer.TYPE, callback,
+                java.lang.Boolean.TYPE, java.lang.Boolean.TYPE)
+            require(operate.returnType == Void.TYPE && infoId.returnType == String::class.java &&
+                infoVersion.returnType == String::class.java && callback.isInterface)
             require(serviceStart.returnType == Integer.TYPE)
             require(listOf(start, complete, report).all { it.returnType == Void.TYPE && !Modifier.isStatic(it.modifiers) })
             require(listOf(id, version).all { it.returnType == String::class.java })
@@ -43,6 +52,19 @@ internal object TrialWatchFacePromotion {
             }
             val hooks = TransactionalHooks(framework, logger)
             hooks.install("watchface.trial.promotion") {
+                hooks.hook(operate).setId("watchface.trial.promotion:legacy-command")
+                    .setExceptionMode(XposedInterface.ExceptionMode.PROTECTIVE).intercept { chain ->
+                        val value = chain.args[0]
+                        val identity = "${infoId.invoke(value)}_${infoVersion.invoke(value)}"
+                        val session = pending[identity]
+                        if (chain.args[4] == true &&
+                            session?.claimLegacyCommand(chain.args[1] as Int, identity) == true) {
+                            val args = chain.args.toMutableList()
+                            args[4] = false
+                            logger.info("Trial completion compatibility test: using v14 command format once")
+                            chain.proceed(args.toTypedArray())
+                        } else chain.proceed()
+                    }
                 hooks.hook(serviceStart).setId("watchface.trial.promotion:service-ready")
                     .setExceptionMode(XposedInterface.ExceptionMode.PROTECTIVE).intercept { chain ->
                         // onStartCommand must finish startForeground before completion can stop the service.
@@ -130,7 +152,7 @@ internal object TrialWatchFacePromotion {
                         }.onFailure { logger.warn("Trial completion skipped: ${it.javaClass.simpleName}") }
                         original
                     }
-                3
+                4
             }
         } catch (error: Throwable) {
             logger.warn("Trial completion unavailable: ${error.javaClass.simpleName}")

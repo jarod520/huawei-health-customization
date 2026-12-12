@@ -5,6 +5,20 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class TrialPromotionSessionTest {
+    @Test fun legacyCommandIsLimitedToOneMatchingPendingPromotion() {
+        val session = TrialPromotionSession("123_2.0")
+        assertFalse(session.claimLegacyCommand(1, "123_2.0"))
+        assertFalse(session.claimLegacyCommand(7, "456_2.0"))
+        assertTrue(session.claimLegacyCommand(7, "123_2.0"))
+        assertFalse(session.claimLegacyCommand(7, "123_2.0"))
+        val expired = TrialPromotionSession("123_2.0")
+        assertTrue(expired.fail())
+        assertFalse(expired.claimLegacyCommand(7, "123_2.0"))
+        val completed = TrialPromotionSession("123_2.0")
+        assertEquals(Result.SUCCESS, completed.response(103, "123_2.0"))
+        assertFalse(completed.claimLegacyCommand(7, "123_2.0"))
+    }
+
     @Test fun receivingCommandDoesNotConfirmPermanentInstallation() {
         val session = TrialPromotionSession("123_2.0")
         assertEquals(Result.WAITING, session.response(105, "123_2.0"))
