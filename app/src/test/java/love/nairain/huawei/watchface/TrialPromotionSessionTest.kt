@@ -5,6 +5,17 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class TrialPromotionSessionTest {
+    @Test fun completionSupportsIndependentArbitraryFaceIdsAndVersions() {
+        val first = TrialPromotionSession("2185558133_2.1.3")
+        val second = TrialPromotionSession("1234567890_4.7.8")
+        assertFalse(first.claimLegacyCommand(7, second.taskId))
+        assertTrue(second.claimLegacyCommand(7, second.taskId))
+        assertTrue(first.claimLegacyCommand(7, first.taskId))
+        assertEquals(Result.SUCCESS, first.response(103, first.taskId))
+        assertEquals(Result.WAITING, second.response(105, second.taskId))
+        assertEquals(Result.SUCCESS, second.response(103, second.taskId))
+    }
+
     @Test fun legacyCommandIsLimitedToOneMatchingPendingPromotion() {
         val session = TrialPromotionSession("123_2.0")
         assertFalse(session.claimLegacyCommand(1, "123_2.0"))

@@ -58,6 +58,8 @@ internal class LocalWatchFaceRuntime(
     /** 仅主线程查询；结果展示、页面销毁及隔离标记不代表原生会话已释放。 */
     fun isRestartBlocked(): Boolean = pending.get() != null || job != null || uncertainTransfer || exporter?.isChoosing() == true
 
+    fun ownsLocalFace(id: String): Boolean = importEnabled && id in ownedIds
+
     private class Page(activity: Activity, web: WebView, var message: String) {
         val activity = WeakReference(activity)
         val web = WeakReference(web)

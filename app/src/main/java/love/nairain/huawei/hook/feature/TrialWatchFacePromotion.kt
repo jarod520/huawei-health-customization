@@ -61,7 +61,7 @@ internal object TrialWatchFacePromotion {
                             session?.claimLegacyCommand(chain.args[1] as Int, identity) == true) {
                             val args = chain.args.toMutableList()
                             args[4] = false
-                            logger.info("Trial completion compatibility test: using v14 command format once")
+                            logger.info("Trial completion: using v14 command format for the matching session")
                             chain.proceed(args.toTypedArray())
                         } else chain.proceed()
                     }

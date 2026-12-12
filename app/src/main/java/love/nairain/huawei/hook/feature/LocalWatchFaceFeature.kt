@@ -51,6 +51,11 @@ internal object LocalWatchFaceFeature {
             val runtime = LocalWatchFaceRuntime(app, targets, logger, serviceConflict, resources, restarter::watchFaceStateChanged, exporter,
                 legacyLocalImport = version == "17.0.11.300" && code == 1700011300L, importEnabled = importEnabled)
             restarter.setWatchFaceBusyCheck(runtime::isRestartBlocked)
+            if (importEnabled && version == "17.0.11.300" && code == 1700011300L) {
+                love.nairain.huawei.watchface.LocalWatchFaceManagement.install(
+                    framework, loader, resources, logger, runtime::ownsLocalFace,
+                )
+            }
             val hooks = TransactionalHooks(framework, logger)
             hooks.install("watchface.local") {
                 val scope = hooks.callbacks()
