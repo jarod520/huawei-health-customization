@@ -75,7 +75,7 @@ internal object HookCoordinator {
             return
         }
         if (versionName == "17.0.11.300" && versionCode == 1700011300L) {
-            runCatching { love.nairain.huawei.kaka.KakaRedemption.register(application, framework) }
+            runCatching { love.nairain.huawei.kaka.KakaRedemption().register(application, framework) }
                 .onFailure { logger.warn("Kaka redemption unavailable", it) }
         }
         val client = love.nairain.huawei.settings.HostSettingsController(application, logger::warn, logger::info)

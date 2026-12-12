@@ -6,7 +6,6 @@ import android.app.AlertDialog
 import android.app.Application
 import android.app.Dialog
 import android.content.ContextWrapper
-import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -17,15 +16,19 @@ import android.webkit.WebView
 import android.widget.Button
 import android.widget.TextView
 import android.widget.Toast
+import androidx.core.net.toUri
 import io.github.libxposed.api.XposedInterface
 import org.json.JSONArray
 import org.json.JSONTokener
 import java.lang.ref.WeakReference
 
 /** An explicitly armed, foreground-only attempt. Leaving the activity disarms it. */
-internal object KakaRedemption : Application.ActivityLifecycleCallbacks {
-    private const val ACTIVITY = "com.huawei.pluginachievement.ui.AchieveKaKaActivity"
-    private const val POLL_WINDOW_MS = 5_000L
+internal class KakaRedemption : Application.ActivityLifecycleCallbacks {
+    private companion object {
+        const val ACTIVITY = "com.huawei.pluginachievement.ui.AchieveKaKaActivity"
+        const val POLL_WINDOW_MS = 5_000L
+    }
+
     private val officialDomains = setOf("huawei.com", "hicloud.com", "vmall.com", "dbankcloud.cn")
     private val main = Handler(Looper.getMainLooper())
     private var current: Attempt? = null
@@ -265,7 +268,7 @@ internal object KakaRedemption : Application.ActivityLifecycleCallbacks {
             ?.replace(",", "")?.toIntOrNull()
 
     private fun officialOrigin(web: WebView): String? {
-        val uri = Uri.parse(web.url ?: return null)
+        val uri = web.url?.toUri() ?: return null
         val host = uri.host ?: return null
         if (uri.scheme != "https" || uri.port !in setOf(-1, 443) ||
             officialDomains.none { host == it || host.endsWith(".${it}") }) return null
